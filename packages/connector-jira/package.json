@@ -1,0 +1,16 @@
+{
+  "name": "@fixbot/connector-jira",
+  "version": "0.1.0",
+  "description": "jira connector for fixbot",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@fixbot/core": "*"
+  },
+  "license": "MIT"
+}

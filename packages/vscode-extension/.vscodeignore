@@ -1,0 +1,5 @@
+**
+!dist/extension.bundle.cjs
+!package.json
+!LICENSE
+!resources/**

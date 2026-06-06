@@ -1,0 +1,165 @@
+{
+  "name": "fixbot",
+  "displayName": "FixBot",
+  "description": "AI-powered error-to-fix pipeline — from support tickets and error alerts to local branch fixes",
+  "version": "0.2.0",
+  "type": "module",
+  "publisher": "fixbot-dev",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "categories": [
+    "Other",
+    "Debuggers",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "ai",
+    "fix",
+    "error",
+    "sentry",
+    "datadog",
+    "jira",
+    "auto-fix",
+    "debugging"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "main": "./dist/extension.bundle.cjs",
+  "contributes": {
+    "chatParticipants": [
+      {
+        "id": "fixbot.chat",
+        "fullName": "FixBot",
+        "name": "fixbot",
+        "description": "AI-powered error-to-fix pipeline. Ask about issues, trigger fixes, and get explanations.",
+        "isSticky": true,
+        "commands": [
+          {
+            "name": "list",
+            "description": "List current issues from connected services"
+          },
+          {
+            "name": "fix",
+            "description": "Attempt to fix an issue"
+          },
+          {
+            "name": "status",
+            "description": "Show connector status and configuration"
+          }
+        ]
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "fixbot",
+          "title": "FixBot",
+          "icon": "resources/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "fixbot": [
+        {
+          "id": "fixbot.issuePanel",
+          "name": "Issues",
+          "type": "tree"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "fixbot.applyFix",
+        "title": "FixBot: Attempt Fix",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "fixbot.viewIssue",
+        "title": "FixBot: View Issue Details"
+      },
+      {
+        "command": "fixbot.refreshIssues",
+        "title": "FixBot: Refresh Issues",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "fixbot.dismissIssue",
+        "title": "FixBot: Dismiss Issue",
+        "icon": "$(close)"
+      },
+      {
+        "command": "fixbot.resolveIssue",
+        "title": "FixBot: Resolve Issue",
+        "icon": "$(check)"
+      },
+      {
+        "command": "fixbot.initConfig",
+        "title": "FixBot: Initialize Configuration"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "fixbot.refreshIssues",
+          "when": "view == fixbot.issuePanel",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "fixbot.applyFix",
+          "when": "viewItem == fixbot-issue",
+          "group": "inline"
+        },
+        {
+          "command": "fixbot.resolveIssue",
+          "when": "viewItem == fixbot-issue",
+          "group": "inline"
+        },
+        {
+          "command": "fixbot.dismissIssue",
+          "when": "viewItem == fixbot-issue"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "FixBot",
+      "properties": {
+        "fixbot.pollInterval": {
+          "type": "number",
+          "default": 60,
+          "description": "How often to poll for new issues (seconds)"
+        },
+        "fixbot.autoActivate": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically activate when .fixbot/config.yml is detected"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc && node esbuild.mjs",
+    "dev": "tsc --watch",
+    "package": "vsce package --no-dependencies --allow-missing-repository",
+    "test": "vitest run"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@fixbot/connector-datadog": "*",
+    "@fixbot/connector-github-issues": "*",
+    "@fixbot/connector-jira": "*",
+    "@fixbot/connector-sentry": "*",
+    "@fixbot/core": "*",
+    "@types/vscode": "^1.93.0",
+    "@vscode/vsce": "^3.9.1",
+    "esbuild": "^0.23.0",
+    "yaml": "^2.4.0"
+  }
+}
