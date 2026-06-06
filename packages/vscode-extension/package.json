@@ -155,6 +155,7 @@
     "@fixbot/connector-datadog": "*",
     "@fixbot/connector-github-issues": "*",
     "@fixbot/connector-jira": "*",
+    "@fixbot/connector-newrelic": "*",
     "@fixbot/connector-sentry": "*",
     "@fixbot/core": "*",
     "@types/vscode": "^1.93.0",

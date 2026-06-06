@@ -8,12 +8,12 @@ version: "1"
 # AI Provider
 # ---------------------------------------------------------------------------
 ai:
-  provider: anthropic                    # anthropic | openai | ollama | custom
-  model: claude-sonnet-4-20250514              # Model to use for fix generation
-  apiKey: ${ANTHROPIC_API_KEY}           # References env var — never hardcode keys
+  provider: anthropic # anthropic | openai | ollama | custom
+  model: claude-sonnet-4-20250514 # Model to use for fix generation
+  apiKey: ${ANTHROPIC_API_KEY} # References env var — never hardcode keys
   # baseUrl: http://localhost:11434/v1   # Uncomment for ollama or custom endpoints
   maxTokens: 8192
-  temperature: 0.2                       # Low temp = more deterministic fixes
+  temperature: 0.2 # Low temp = more deterministic fixes
 
 # ---------------------------------------------------------------------------
 # Connectors — add as many as you need
@@ -31,10 +31,10 @@ connectors:
     filters:
       minSeverity: high
       environments: [production, staging]
-      minOccurrences: 5                  # Don't surface one-off errors
+      minOccurrences: 5 # Don't surface one-off errors
       ignorePatterns:
-        - "^ResizeObserver loop"          # Known browser noise
-        - "^Network request failed"       # Transient network issues
+        - "^ResizeObserver loop" # Known browser noise
+        - "^Network request failed" # Transient network issues
 
   # -- Datadog --
   - type: datadog
@@ -43,7 +43,7 @@ connectors:
     options:
       apiKey: ${DD_API_KEY}
       appKey: ${DD_APP_KEY}
-      site: datadoghq.com                # or datadoghq.eu, etc.
+      site: datadoghq.com # or datadoghq.eu, etc.
     filters:
       minSeverity: medium
       services: [api-gateway, payment-service, auth-service]
@@ -75,6 +75,18 @@ connectors:
   #     repo: my-repo
   #     labels: ["bug", "fixbot"]
 
+  # -- New Relic --
+  # - type: newrelic
+  #   name: "New Relic APM"
+  #   enabled: false
+  #   options:
+  #     apiKey: ${NEW_RELIC_API_KEY}
+  #     accountId: "1234567"
+  #     region: US                          # US or EU
+  #   filters:
+  #     minSeverity: high
+  #     services: [my-service]
+
 # ---------------------------------------------------------------------------
 # Git Workflow
 # ---------------------------------------------------------------------------
@@ -86,8 +98,8 @@ git:
     FixBot auto-fix for {issue_id}
     Source: {source_url}
   baseBranch: main
-  autoPush: false                         # v1: keep local for developer review
-  autoCreatePR: false                     # Future: auto-create draft PRs
+  autoPush: false # v1: keep local for developer review
+  autoCreatePR: false # Future: auto-create draft PRs
 
 # ---------------------------------------------------------------------------
 # Code Context Settings
@@ -98,9 +110,9 @@ context:
   # Similar to CLAUDE.md — the AI reads this before generating fixes.
   projectContextFile: ".fixbot/CONTEXT.md"
 
-  maxFiles: 15                            # Max files to include in AI context
-  maxLinesPerFile: 500                    # Truncate large files
-  recentCommitCount: 10                   # Git history for affected files
+  maxFiles: 15 # Max files to include in AI context
+  maxLinesPerFile: 500 # Truncate large files
+  recentCommitCount: 10 # Git history for affected files
 
   excludePatterns:
     - "node_modules/**"
@@ -112,13 +124,13 @@ context:
     - "package-lock.json"
     - "yarn.lock"
     - "*.generated.*"
-    - "**/*.test.*"                       # Exclude tests from context (optional)
+    - "**/*.test.*" # Exclude tests from context (optional)
 
 # ---------------------------------------------------------------------------
 # Notifications
 # ---------------------------------------------------------------------------
 notifications:
-  minSeverity: medium                     # Only notify for medium+
+  minSeverity: medium # Only notify for medium+
   desktopNotifications: true
   statusBar: true
   sound: false

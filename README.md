@@ -2,7 +2,7 @@
 
 **AI-powered error-to-fix pipeline** — from support tickets and error alerts to local branch fixes, right inside your editor.
 
-FixBot connects to your error monitoring and ticketing tools (Sentry, Jira, Datadog, GitHub Issues), uses AI to analyze issues, finds the relevant code in your local workspace, generates a fix, and creates a branch for you to review.
+FixBot connects to your error monitoring and ticketing tools (Sentry, Jira, Datadog, New Relic, GitHub Issues), uses AI to analyze issues, finds the relevant code in your local workspace, generates a fix, and creates a branch for you to review.
 
 > **Philosophy:** FixBot is a developer tool, not a SaaS. It runs locally, integrates into your existing workflow, and keeps the developer in the loop. No code leaves your machine except for the AI API call.
 
@@ -14,10 +14,10 @@ FixBot connects to your error monitoring and ticketing tools (Sentry, Jira, Data
 ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
 │   Sentry     │    │   Datadog    │    │    Jira      │
 │   Datadog    │───▶│  Connectors  │───▶│  Normalized  │
-│   Jira       │    │  (adapters)  │    │   Issue      │
-│   GitHub     │    └─────────────┘    └──────┬──────┘
-└─────────────┘                               │
-                                              ▼
+│   New Relic  │    │  (adapters)  │    │   Issue      │
+│   Jira       │    └─────────────┘    └──────┬──────┘
+│   GitHub     │                               │
+└─────────────┘                               ▼
                                     ┌─────────────────┐
                                     │  Context Builder │
                                     │  (stack traces,  │
@@ -212,6 +212,18 @@ Open the FixBot panel in the VS Code sidebar. Issues from your connected service
    GITHUB_TOKEN=github_pat_your_token_here
    ```
 
+### New Relic (User API Key)
+
+1. Go to https://one.newrelic.com/api-keys
+2. Click **"Create a key"**, select **User** as the key type
+3. Give it a name (e.g., "fixbot") and click **Create**
+4. Copy the key (starts with `NRAK-`) and add to your `.env`:
+   ```
+   NEW_RELIC_API_KEY=NRAK-your_key_here
+   ```
+5. Find your Account ID at https://one.newrelic.com/accounts (visible in the URL or account dropdown)
+6. In `config.yml`, set `accountId` to your numeric account ID and `region` to `US` or `EU` based on your data center
+
 ---
 
 ## Architecture
@@ -230,6 +242,7 @@ Adapters for external services. Each connector normalizes issues into a universa
 | --------------------------------- | -------------- | ----------- |
 | `@fixbot/connector-sentry`        | Sentry.io      | ✅ Ready    |
 | `@fixbot/connector-jira`          | Atlassian Jira | ✅ Ready    |
+| `@fixbot/connector-newrelic`      | New Relic      | ✅ Ready    |
 | `@fixbot/connector-datadog`       | Datadog        | 🚧 Scaffold |
 | `@fixbot/connector-github-issues` | GitHub Issues  | 🚧 Scaffold |
 
@@ -309,15 +322,15 @@ The key contract: `poll()` and `getDetails()` must return `NormalizedIssue` obje
 
 See `examples/.fixbot/config.yml` for a fully commented example.
 
-| Section                            | Key                                             | Description                                                          |
-| ---------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------- |
-| `ai.provider`                      | `vscode-lm`, `anthropic`, `openai`, `ollama`    | AI backend (`vscode-lm` recommended — uses your existing VS Code AI) |
-| `ai.apiKey`                        | `${ENV_VAR}`                                    | API key (only needed for direct API providers)                       |
-| `connectors[].type`                | `sentry`, `jira`, `datadog`, `github-issues`    | Connector type                                                       |
-| `connectors[].filters.minSeverity` | `critical`, `high`, `medium`, `low`, `info`     | Filter threshold                                                     |
-| `git.branchPattern`                | Pattern with `{source}`, `{issue_id}`, `{slug}` | Branch naming                                                        |
-| `git.autoPush`                     | `true`/`false`                                  | Auto-push branches                                                   |
-| `context.projectContextPaths`      | Array of paths                                  | Files/directories with project conventions                           |
+| Section                            | Key                                                      | Description                                                          |
+| ---------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
+| `ai.provider`                      | `vscode-lm`, `anthropic`, `openai`, `ollama`             | AI backend (`vscode-lm` recommended — uses your existing VS Code AI) |
+| `ai.apiKey`                        | `${ENV_VAR}`                                             | API key (only needed for direct API providers)                       |
+| `connectors[].type`                | `sentry`, `jira`, `datadog`, `newrelic`, `github-issues` | Connector type                                                       |
+| `connectors[].filters.minSeverity` | `critical`, `high`, `medium`, `low`, `info`              | Filter threshold                                                     |
+| `git.branchPattern`                | Pattern with `{source}`, `{issue_id}`, `{slug}`          | Branch naming                                                        |
+| `git.autoPush`                     | `true`/`false`                                           | Auto-push branches                                                   |
+| `context.projectContextPaths`      | Array of paths                                           | Files/directories with project conventions                           |
 
 ---
 
@@ -326,6 +339,7 @@ See `examples/.fixbot/config.yml` for a fully commented example.
 - [x] Core engine and normalized issue schema
 - [x] Sentry connector (with N+1/performance issue support)
 - [x] Jira connector (uses Jira API v3)
+- [x] New Relic connector (NerdGraph API)
 - [x] VS Code extension with sidebar panel
 - [x] VS Code LM integration (Copilot/Claude — no API key needed)
 - [x] Resolve issues from VS Code

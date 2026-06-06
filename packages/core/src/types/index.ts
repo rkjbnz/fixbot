@@ -15,6 +15,7 @@ export type IssueSeverity = "critical" | "high" | "medium" | "low" | "info";
 export type IssueSource =
   | "sentry"
   | "datadog"
+  | "newrelic"
   | "jira"
   | "github-issues"
   | "pagerduty"

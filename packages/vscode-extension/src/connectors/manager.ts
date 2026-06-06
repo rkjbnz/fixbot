@@ -31,6 +31,10 @@ const CONNECTOR_REGISTRY: Record<string, () => Promise<ErrorConnector>> = {
       await import("@fixbot/connector-github-issues");
     return new GitHubIssuesConnector();
   },
+  newrelic: async () => {
+    const { NewRelicConnector } = await import("@fixbot/connector-newrelic");
+    return new NewRelicConnector();
+  },
 };
 
 export class ConnectorManager {
