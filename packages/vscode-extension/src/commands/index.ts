@@ -307,9 +307,16 @@ ai:
   # model: claude-sonnet-4-20250514
   # apiKey: \${ANTHROPIC_API_KEY}
 
-# Connectors — where FixBot pulls issues from.
-# Uncomment and configure one or more:
-connectors:
+# Connectors — modular plugins that pull issues from external services.
+# Install connectors via "FixBot: Setup Connectors" command, or manually:
+#   cd ~/.fixbot/connectors && npm install @fixbot/connector-sentry
+#
+# Available: @fixbot/connector-sentry, @fixbot/connector-jira,
+#   @fixbot/connector-newrelic, @fixbot/connector-datadog,
+#   @fixbot/connector-github-issues
+#
+# Then configure them here:
+connectors: []
   # - type: sentry
   #   name: "Production Errors"
   #   enabled: true
@@ -334,19 +341,11 @@ connectors:
   #   name: "Jira Tickets"
   #   enabled: true
   #   options:
-  #     host: https://my-org.atlassian.net
+  #     baseUrl: https://my-org.atlassian.net
   #     email: \${JIRA_EMAIL}
   #     apiToken: \${JIRA_API_TOKEN}
   #     project: PROJ
   #     jql: "status = Open AND type = Bug"
-
-  # - type: datadog
-  #   name: "Datadog Alerts"
-  #   enabled: true
-  #   options:
-  #     apiKey: \${DD_API_KEY}
-  #     appKey: \${DD_APP_KEY}
-  #     site: datadoghq.com
 
 git:
   branchPattern: "fixbot/{source}-{issue_id}"

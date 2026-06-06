@@ -1,10 +1,20 @@
 {
   "name": "@fixbot/connector-datadog",
   "version": "0.1.0",
-  "description": "datadog connector for fixbot",
+  "description": "Datadog APM connector for FixBot",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "fixbot": {
+    "type": "datadog",
+    "displayName": "Datadog",
+    "description": "APM & error tracking — pull errors from Datadog",
+    "configTemplate": {
+      "apiKey": "${DD_API_KEY}",
+      "appKey": "${DD_APP_KEY}",
+      "site": "datadoghq.com"
+    }
+  },
   "scripts": {
     "build": "tsc",
     "test": "vitest run"

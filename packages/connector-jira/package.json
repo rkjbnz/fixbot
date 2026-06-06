@@ -1,10 +1,21 @@
 {
   "name": "@fixbot/connector-jira",
   "version": "0.1.0",
-  "description": "jira connector for fixbot",
+  "description": "Jira issue tracking connector for FixBot",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "fixbot": {
+    "type": "jira",
+    "displayName": "Jira",
+    "description": "Issue tracking — pull bug tickets from Jira",
+    "configTemplate": {
+      "baseUrl": "https://your-org.atlassian.net",
+      "email": "",
+      "apiToken": "${JIRA_API_TOKEN}",
+      "project": ""
+    }
+  },
   "scripts": {
     "build": "tsc",
     "test": "vitest run"

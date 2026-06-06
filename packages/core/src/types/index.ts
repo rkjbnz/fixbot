@@ -12,7 +12,7 @@
 
 export type IssueSeverity = "critical" | "high" | "medium" | "low" | "info";
 
-export type IssueSource =
+export type KnownIssueSource =
   | "sentry"
   | "datadog"
   | "newrelic"
@@ -20,6 +20,8 @@ export type IssueSource =
   | "github-issues"
   | "pagerduty"
   | "custom-webhook";
+
+export type IssueSource = KnownIssueSource | (string & {});
 
 export type IssueCategory =
   | "runtime-error" // Unhandled exceptions, crashes

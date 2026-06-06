@@ -101,6 +101,22 @@
       {
         "command": "fixbot.initConfig",
         "title": "FixBot: Initialize Configuration"
+      },
+      {
+        "command": "fixbot.setupConnectors",
+        "title": "FixBot: Setup Connectors",
+        "icon": "$(extensions)"
+      },
+      {
+        "command": "fixbot.manageConnectors",
+        "title": "FixBot: Manage Connectors"
+      }
+    ],
+    "viewsWelcome": [
+      {
+        "view": "fixbot.issuePanel",
+        "contents": "No connectors installed.\n\nFixBot uses connector plugins to pull issues from external services like Sentry, Jira, and GitHub.\n\n[Setup Connectors](command:fixbot.setupConnectors)\n\nOr [create a config file](command:fixbot.initConfig) manually.",
+        "when": "fixbot.noConnectors"
       }
     ],
     "menus": {
@@ -152,11 +168,6 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "@fixbot/connector-datadog": "*",
-    "@fixbot/connector-github-issues": "*",
-    "@fixbot/connector-jira": "*",
-    "@fixbot/connector-newrelic": "*",
-    "@fixbot/connector-sentry": "*",
     "@fixbot/core": "*",
     "@types/vscode": "^1.93.0",
     "@vscode/vsce": "^3.9.1",

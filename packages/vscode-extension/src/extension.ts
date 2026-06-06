@@ -10,10 +10,12 @@
  */
 
 import * as vscode from "vscode";
+import { join, dirname } from "node:path";
 import { DEFAULT_CONFIG } from "@fixbot/core";
 import type { FixBotConfig } from "@fixbot/core";
 import { IssueTreeProvider } from "./sidebar/issue-tree.js";
 import { registerCommands } from "./commands/index.js";
+import { setupConnectors } from "./commands/setup-connectors.js";
 import { registerChatParticipant } from "./chat/participant.js";
 import { ConnectorManager } from "./connectors/manager.js";
 import { StatusBarManager } from "./views/status-bar.js";
@@ -23,6 +25,15 @@ let connectorManager: ConnectorManager;
 let statusBar: StatusBarManager;
 let output: vscode.OutputChannel;
 let aiStreamOutput: vscode.OutputChannel;
+
+function updateNoConnectorsContext(manager: ConnectorManager): void {
+  const hasConnectors = manager.getActiveConnectorCount() > 0;
+  vscode.commands.executeCommand(
+    "setContext",
+    "fixbot.noConnectors",
+    !hasConnectors,
+  );
+}
 
 export async function activate(context: vscode.ExtensionContext) {
   output = vscode.window.createOutputChannel("FixBot");
@@ -43,6 +54,15 @@ export async function activate(context: vscode.ExtensionContext) {
 
     // ConnectorManager works fine with an empty connector list
     connectorManager = new ConnectorManager(effectiveConfig);
+
+    // In development mode, tell the plugin loader where to find workspace-linked
+    // connector packages so you don't need to npm-install them globally.
+    if (context.extensionMode === vscode.ExtensionMode.Development) {
+      const extensionDir = context.extensionUri.fsPath;
+      const monorepoNodeModules = join(dirname(extensionDir), "..", "node_modules");
+      connectorManager.getPluginLoader().setDevModulePaths([monorepoNodeModules]);
+      output.appendLine(`[fixbot] Dev mode: resolving connectors from ${monorepoNodeModules}`);
+    }
 
     // Sidebar tree view
     const issueProvider = new IssueTreeProvider(connectorManager);
@@ -79,6 +99,45 @@ export async function activate(context: vscode.ExtensionContext) {
 
     context.subscriptions.push(treeView, statusBar);
 
+    // Register the setup connectors command
+    context.subscriptions.push(
+      vscode.commands.registerCommand("fixbot.setupConnectors", () =>
+        setupConnectors({
+          pluginLoader: connectorManager.getPluginLoader(),
+          output,
+          onComplete: async () => {
+            // Reload config and reinitialize connectors
+            const wsPath = workspaceFolder?.uri.fsPath ?? "";
+            const newConfig = wsPath ? await loadConfig(wsPath) : null;
+            if (newConfig) {
+              effectiveConfig = newConfig;
+              connectorManager = new ConnectorManager(effectiveConfig);
+              connectorManager.setLogger((msg) => output.appendLine(msg));
+              if (context.extensionMode === vscode.ExtensionMode.Development) {
+                const extensionDir = context.extensionUri.fsPath;
+                const monorepoNodeModules = join(dirname(extensionDir), "..", "node_modules");
+                connectorManager.getPluginLoader().setDevModulePaths([monorepoNodeModules]);
+              }
+              issueProvider.setConnectorManager(connectorManager);
+              commandCtx.connectorManager = connectorManager;
+              commandCtx.config = effectiveConfig;
+              await connectorManager.initialize();
+              await connectorManager.pollAll();
+              issueProvider.refresh();
+              updateNoConnectorsContext(connectorManager);
+            }
+          },
+        }),
+      ),
+      vscode.commands.registerCommand("fixbot.manageConnectors", () =>
+        setupConnectors({
+          pluginLoader: connectorManager.getPluginLoader(),
+          output,
+          onComplete: async () => {},
+        }),
+      ),
+    );
+
     // -----------------------------------------------------------------------
     // Phase 2: Load config and initialize connectors (may fail gracefully).
     // -----------------------------------------------------------------------
@@ -99,6 +158,12 @@ export async function activate(context: vscode.ExtensionContext) {
         // Re-create connector manager with the real config
         connectorManager = new ConnectorManager(effectiveConfig);
         connectorManager.setLogger((msg) => output.appendLine(msg));
+
+        if (context.extensionMode === vscode.ExtensionMode.Development) {
+          const extensionDir = context.extensionUri.fsPath;
+          const monorepoNodeModules = join(dirname(extensionDir), "..", "node_modules");
+          connectorManager.getPluginLoader().setDevModulePaths([monorepoNodeModules]);
+        }
 
         // Update the tree provider's reference to the new manager
         issueProvider.setConnectorManager(connectorManager);
@@ -128,6 +193,7 @@ export async function activate(context: vscode.ExtensionContext) {
           output.appendLine(
             `[fixbot] Active connectors after init: ${activeCount}`,
           );
+          updateNoConnectorsContext(connectorManager);
 
           if (activeCount === 0) {
             output.appendLine(
@@ -152,6 +218,7 @@ export async function activate(context: vscode.ExtensionContext) {
         issueProvider.refresh();
       } else {
         output.appendLine(`[fixbot] No config found in workspace.`);
+        updateNoConnectorsContext(connectorManager);
       }
     } catch (err) {
       output.appendLine(`[fixbot] Config/connector error: ${err}`);

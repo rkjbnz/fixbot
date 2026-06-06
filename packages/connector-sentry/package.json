@@ -1,10 +1,20 @@
 {
   "name": "@fixbot/connector-sentry",
   "version": "0.1.0",
-  "description": "sentry connector for fixbot",
+  "description": "Sentry error monitoring connector for FixBot",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "fixbot": {
+    "type": "sentry",
+    "displayName": "Sentry",
+    "description": "Error monitoring — pull unresolved issues from Sentry.io",
+    "configTemplate": {
+      "authToken": "${SENTRY_AUTH_TOKEN}",
+      "organization": "",
+      "project": ""
+    }
+  },
   "scripts": {
     "build": "tsc",
     "test": "vitest run"

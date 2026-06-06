@@ -18,6 +18,7 @@ export type {
   IssueStatus,
   IssueSeverity,
   IssueSource,
+  KnownIssueSource,
   IssueCategory,
   StackFrame,
   StackTrace,
@@ -34,7 +35,7 @@ export type {
   CodeFile,
   CommitInfo,
   ContextBuilder,
-} from './types/index.js';
+} from "./types/index.js";
 
 export type {
   FixBotConfig,
@@ -42,26 +43,29 @@ export type {
   GitConfig,
   ContextConfig,
   NotificationConfig,
-} from './types/config.js';
+} from "./types/config.js";
 
-export { DEFAULT_CONFIG } from './types/config.js';
+export { DEFAULT_CONFIG } from "./types/config.js";
 
 // Engine
-export { FixEngine } from './agents/fix-engine.js';
-export type { FixEngineOptions, FixAttemptResult } from './agents/fix-engine.js';
+export { FixEngine } from "./agents/fix-engine.js";
+export type {
+  FixEngineOptions,
+  FixAttemptResult,
+} from "./agents/fix-engine.js";
 
 // AI Providers
 export {
   AnthropicProvider,
   OpenAICompatibleProvider,
   createAIProvider,
-} from './agents/ai-providers.js';
+} from "./agents/ai-providers.js";
 
 // Context
-export { LocalContextBuilder } from './context/builder.js';
+export { LocalContextBuilder } from "./context/builder.js";
 
 // Prompts
-export { buildSystemPrompt, buildUserPrompt } from './prompts/builder.js';
+export { buildSystemPrompt, buildUserPrompt } from "./prompts/builder.js";
 
 // Utilities
-export { resolveEnvVar } from './env.js';
+export { resolveEnvVar } from "./env.js";

@@ -8,15 +8,30 @@ version: "1"
 # AI Provider
 # ---------------------------------------------------------------------------
 ai:
-  provider: anthropic # anthropic | openai | ollama | custom
-  model: claude-sonnet-4-20250514 # Model to use for fix generation
-  apiKey: ${ANTHROPIC_API_KEY} # References env var — never hardcode keys
+  provider: vscode-lm # vscode-lm | anthropic | openai | ollama | custom
+  # provider: anthropic
+  # model: claude-sonnet-4-20250514  # Model to use for fix generation
+  # apiKey: ${ANTHROPIC_API_KEY}     # References env var — never hardcode keys
   # baseUrl: http://localhost:11434/v1   # Uncomment for ollama or custom endpoints
-  maxTokens: 8192
-  temperature: 0.2 # Low temp = more deterministic fixes
+  # maxTokens: 8192
+  # temperature: 0.2                 # Low temp = more deterministic fixes
 
 # ---------------------------------------------------------------------------
-# Connectors — add as many as you need
+# Connectors — modular plugins loaded at runtime
+# ---------------------------------------------------------------------------
+# Connectors are installed separately as npm packages to keep the extension lean.
+# Install them via:
+#   - "FixBot: Setup Connectors" command in VS Code (recommended)
+#   - Or manually: cd ~/.fixbot/connectors && npm install @fixbot/connector-sentry
+#
+# Available official connectors:
+#   @fixbot/connector-sentry          — Sentry.io error monitoring
+#   @fixbot/connector-jira            — Atlassian Jira issue tracking
+#   @fixbot/connector-newrelic        — New Relic APM
+#   @fixbot/connector-datadog         — Datadog APM & error tracking
+#   @fixbot/connector-github-issues   — GitHub Issues
+#
+# Community connectors follow the naming convention: fixbot-connector-*
 # ---------------------------------------------------------------------------
 connectors:
   # -- Sentry --
@@ -24,7 +39,6 @@ connectors:
     name: "Production Sentry"
     enabled: true
     options:
-      dsn: ${SENTRY_DSN}
       authToken: ${SENTRY_AUTH_TOKEN}
       organization: my-org
       project: my-project
@@ -37,38 +51,37 @@ connectors:
         - "^Network request failed" # Transient network issues
 
   # -- Datadog --
-  - type: datadog
-    name: "Datadog Monitors"
-    enabled: true
-    options:
-      apiKey: ${DD_API_KEY}
-      appKey: ${DD_APP_KEY}
-      site: datadoghq.com # or datadoghq.eu, etc.
-    filters:
-      minSeverity: medium
-      services: [api-gateway, payment-service, auth-service]
+  # - type: datadog
+  #   name: "Datadog Monitors"
+  #   enabled: true
+  #   options:
+  #     apiKey: ${DD_API_KEY}
+  #     appKey: ${DD_APP_KEY}
+  #     site: datadoghq.com             # or datadoghq.eu, etc.
+  #   filters:
+  #     minSeverity: medium
+  #     services: [api-gateway, payment-service, auth-service]
 
   # -- Jira --
-  - type: jira
-    name: "Bug Tickets"
-    enabled: true
-    options:
-      baseUrl: https://mycompany.atlassian.net
-      email: ${JIRA_EMAIL}
-      apiToken: ${JIRA_API_TOKEN}
-      # JQL filter for which tickets to pull in
-      jql: >
-        project = DEV
-        AND type = Bug
-        AND status = "To Do"
-        AND labels = "fixbot-eligible"
-    filters:
-      minSeverity: medium
+  # - type: jira
+  #   name: "Bug Tickets"
+  #   enabled: true
+  #   options:
+  #     baseUrl: https://mycompany.atlassian.net
+  #     email: ${JIRA_EMAIL}
+  #     apiToken: ${JIRA_API_TOKEN}
+  #     jql: >
+  #       project = DEV
+  #       AND type = Bug
+  #       AND status = "To Do"
+  #       AND labels = "fixbot-eligible"
+  #   filters:
+  #     minSeverity: medium
 
   # -- GitHub Issues --
   # - type: github-issues
   #   name: "GitHub Bugs"
-  #   enabled: false
+  #   enabled: true
   #   options:
   #     token: ${GITHUB_TOKEN}
   #     owner: my-org
@@ -78,7 +91,7 @@ connectors:
   # -- New Relic --
   # - type: newrelic
   #   name: "New Relic APM"
-  #   enabled: false
+  #   enabled: true
   #   options:
   #     apiKey: ${NEW_RELIC_API_KEY}
   #     accountId: "1234567"
@@ -108,7 +121,8 @@ context:
   # A markdown file where your team documents coding conventions,
   # architecture decisions, error handling patterns, etc.
   # Similar to CLAUDE.md — the AI reads this before generating fixes.
-  projectContextFile: ".fixbot/CONTEXT.md"
+  projectContextPaths:
+    - ".fixbot/CONTEXT.md"
 
   maxFiles: 15 # Max files to include in AI context
   maxLinesPerFile: 500 # Truncate large files

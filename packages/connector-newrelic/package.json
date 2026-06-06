@@ -1,10 +1,20 @@
 {
   "name": "@fixbot/connector-newrelic",
   "version": "0.1.0",
-  "description": "New Relic connector for fixbot",
+  "description": "New Relic APM connector for FixBot",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "fixbot": {
+    "type": "newrelic",
+    "displayName": "New Relic",
+    "description": "APM error monitoring — pull error groups from New Relic",
+    "configTemplate": {
+      "apiKey": "${NEW_RELIC_API_KEY}",
+      "accountId": "",
+      "appName": ""
+    }
+  },
   "scripts": {
     "build": "tsc",
     "test": "vitest run"

@@ -1,10 +1,23 @@
 {
   "name": "@fixbot/connector-github-issues",
   "version": "0.1.0",
-  "description": "github-issues connector for fixbot",
+  "description": "GitHub Issues connector for FixBot",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "fixbot": {
+    "type": "github-issues",
+    "displayName": "GitHub Issues",
+    "description": "Pull bug-labeled issues from GitHub repositories",
+    "configTemplate": {
+      "token": "${GITHUB_TOKEN}",
+      "owner": "",
+      "repo": "",
+      "labels": [
+        "bug"
+      ]
+    }
+  },
   "scripts": {
     "build": "tsc",
     "test": "vitest run"

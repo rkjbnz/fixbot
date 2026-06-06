@@ -14,7 +14,7 @@ FixBot connects to your error monitoring and ticketing tools (Sentry, Jira, Data
 ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
 │   Sentry     │    │   Datadog    │    │    Jira      │
 │   Datadog    │───▶│  Connectors  │───▶│  Normalized  │
-│   New Relic  │    │  (adapters)  │    │   Issue      │
+│   New Relic  │    │  (plugins)   │    │   Issue      │
 │   Jira       │    └─────────────┘    └──────┬──────┘
 │   GitHub     │                               │
 └─────────────┘                               ▼
@@ -52,7 +52,9 @@ FixBot connects to your error monitoring and ticketing tools (Sentry, Jira, Data
 
 ## Features
 
+- **Modular connector plugins** — install only the connectors you need; the core extension stays lean
 - **Issue panel** — sidebar tree view showing issues from all connected sources, grouped by provider
+- **Guided setup** — when no connectors are installed, the issue pane walks you through selecting and installing them
 - **One-click fix** — click the wrench icon to generate an AI fix on a new branch
 - **Resolve button** — mark issues as resolved in the source system directly from VS Code
 - **No auto-commit** — changes are applied as unstaged files so you can review diffs before committing
@@ -80,9 +82,40 @@ npm run package
 code --install-extension fixbot-0.2.0.vsix
 ```
 
-### 2. Create a Configuration File
+### 2. Install Connectors
 
-Create `.fixbot/config.yml` in your repository root:
+FixBot uses a modular plugin system — connectors are installed separately so the extension only includes what you use.
+
+**Option A: Guided setup (recommended)**
+
+Open the FixBot panel in the sidebar. If no connectors are installed, you'll see a "Setup Connectors" button. Click it to select which connectors to install.
+
+**Option B: Command palette**
+
+Run **"FixBot: Setup Connectors"** from the command palette (`Cmd+Shift+P`).
+
+**Option C: Manual install**
+
+Connectors are installed to `~/.fixbot/connectors/` and shared across all workspaces:
+
+```sh
+cd ~/.fixbot/connectors
+npm install @fixbot/connector-sentry @fixbot/connector-jira
+```
+
+Available official connectors:
+
+| Package | Service |
+| --- | --- |
+| `@fixbot/connector-sentry` | Sentry.io |
+| `@fixbot/connector-jira` | Atlassian Jira |
+| `@fixbot/connector-newrelic` | New Relic |
+| `@fixbot/connector-datadog` | Datadog |
+| `@fixbot/connector-github-issues` | GitHub Issues |
+
+### 3. Create a Configuration File
+
+Create `.fixbot/config.yml` in your repository root (or use the "FixBot: Initialize Configuration" command):
 
 ```yaml
 version: "1"
@@ -116,7 +149,7 @@ git:
   autoPush: false
 ```
 
-### 3. Add Credentials
+### 4. Add Credentials
 
 Create `.fixbot/.env` (or `.env` in your project root):
 
@@ -128,7 +161,7 @@ JIRA_EMAIL=you@example.com
 
 > **Important:** Add `.fixbot/.env` to your `.gitignore`.
 
-### 4. Add Project Context (Recommended)
+### 5. Add Project Context (Recommended)
 
 Create `.fixbot/CONTEXT.md` — this tells the AI about your coding conventions:
 
@@ -149,7 +182,7 @@ Create `.fixbot/CONTEXT.md` — this tells the AI about your coding conventions:
 | Workers | services/workers/ | Datadog    |
 ```
 
-### 5. Use It
+### 6. Use It
 
 Open the FixBot panel in the VS Code sidebar. Issues from your connected services appear automatically.
 
@@ -228,15 +261,15 @@ Open the FixBot panel in the VS Code sidebar. Issues from your connected service
 
 ## Architecture
 
-FixBot is a monorepo with three layers:
+FixBot is a monorepo with a lean core and modular connector plugins:
 
 ### `@fixbot/core`
 
 The engine. Handles context assembly, AI prompt construction, fix generation, and git operations. Model-agnostic — works with VS Code's built-in language models, Claude, OpenAI, Ollama, or any OpenAI-compatible API.
 
-### `@fixbot/connector-*`
+### `@fixbot/connector-*` (plugins)
 
-Adapters for external services. Each connector normalizes issues into a universal schema. Currently available:
+Adapters for external services. Each connector is an **independently installable npm package** — only the connectors you use are loaded at runtime. They are installed to `~/.fixbot/connectors/` and shared across all your workspaces.
 
 | Connector                         | Source         | Status      |
 | --------------------------------- | -------------- | ----------- |
@@ -248,8 +281,9 @@ Adapters for external services. Each connector normalizes issues into a universa
 
 ### `fixbot` (VS Code Extension)
 
-The developer-facing UI. Provides:
+The developer-facing UI. Ships with **zero bundled connectors** to stay lean. Provides:
 
+- Guided connector installation via the Issue Pane welcome view
 - Sidebar issue panel with fix/resolve inline buttons
 - Live AI streaming output channel
 - Step-by-step progress notifications
@@ -274,13 +308,50 @@ All strategies contribute scores. The highest-scoring files are included in the 
 
 ## Writing a Connector
 
-Connectors implement the `ErrorConnector` interface:
+Connectors implement the `ErrorConnector` interface and are published as npm packages.
+
+### Package structure
+
+```
+my-connector/
+├── package.json
+├── tsconfig.json
+└── src/
+    └── index.ts
+```
+
+### package.json
+
+```json
+{
+  "name": "fixbot-connector-my-service",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "fixbot": {
+    "type": "my-service",
+    "displayName": "My Service",
+    "description": "Pull errors from My Service",
+    "configTemplate": {
+      "apiKey": "${MY_SERVICE_API_KEY}",
+      "project": ""
+    }
+  },
+  "peerDependencies": {
+    "@fixbot/core": "*"
+  }
+}
+```
+
+The `fixbot` field in package.json is required. It tells FixBot the connector's type identifier, display name, and provides a configuration template for the setup flow.
+
+### Implementation
 
 ```typescript
 import type {
   ErrorConnector,
   NormalizedIssue,
   ConnectorConfig,
+  FixReport,
 } from "@fixbot/core";
 
 export class MyConnector implements ErrorConnector {
@@ -288,33 +359,52 @@ export class MyConnector implements ErrorConnector {
   readonly name = "My Service";
 
   async initialize(config: ConnectorConfig): Promise<void> {
-    /* ... */
+    /* validate config, set up API client */
   }
   async testConnection(): Promise<{ ok: boolean; message: string }> {
-    /* ... */
+    /* verify credentials work */
   }
   async poll(): Promise<NormalizedIssue[]> {
-    /* ... */
+    /* fetch new/updated issues */
   }
   async getDetails(sourceId: string): Promise<NormalizedIssue> {
-    /* ... */
+    /* fetch full issue details */
   }
   async acknowledge(sourceId: string, message?: string): Promise<void> {
-    /* ... */
+    /* mark issue as in-progress in source */
   }
   async reportFix(sourceId: string, fix: FixReport): Promise<void> {
-    /* ... */
+    /* report fix back to source (e.g., post a comment) */
   }
   async resolve(sourceId: string): Promise<void> {
-    /* ... */
+    /* mark resolved in source */
   }
   async dispose(): Promise<void> {
-    /* ... */
+    /* cleanup */
   }
 }
 ```
 
 The key contract: `poll()` and `getDetails()` must return `NormalizedIssue` objects. See `packages/core/src/types/index.ts` for the full schema.
+
+### Publishing
+
+```sh
+npm publish
+```
+
+Users can then install your connector:
+
+```sh
+cd ~/.fixbot/connectors && npm install fixbot-connector-my-service
+```
+
+Or it will appear in FixBot's setup flow if added to the official registry.
+
+### Naming conventions
+
+- Official connectors: `@fixbot/connector-*`
+- Community connectors: `fixbot-connector-*`
 
 ---
 
@@ -326,7 +416,7 @@ See `examples/.fixbot/config.yml` for a fully commented example.
 | ---------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
 | `ai.provider`                      | `vscode-lm`, `anthropic`, `openai`, `ollama`             | AI backend (`vscode-lm` recommended — uses your existing VS Code AI) |
 | `ai.apiKey`                        | `${ENV_VAR}`                                             | API key (only needed for direct API providers)                       |
-| `connectors[].type`                | `sentry`, `jira`, `datadog`, `newrelic`, `github-issues` | Connector type                                                       |
+| `connectors[].type`                | `sentry`, `jira`, `datadog`, `newrelic`, `github-issues` | Connector type (must match installed plugin)                         |
 | `connectors[].filters.minSeverity` | `critical`, `high`, `medium`, `low`, `info`              | Filter threshold                                                     |
 | `git.branchPattern`                | Pattern with `{source}`, `{issue_id}`, `{slug}`          | Branch naming                                                        |
 | `git.autoPush`                     | `true`/`false`                                           | Auto-push branches                                                   |
@@ -347,6 +437,8 @@ See `examples/.fixbot/config.yml` for a fully commented example.
 - [x] No auto-commit (developer reviews before committing)
 - [x] Smart context resolution (stack traces, transactions, SQL analysis)
 - [x] `.env` file support for credentials
+- [x] Modular connector plugin system (runtime loading, zero-bloat core)
+- [x] Guided connector setup UX in the Issue Pane
 - [ ] Datadog connector (full implementation)
 - [ ] GitHub Issues connector (full implementation)
 - [ ] PagerDuty connector
