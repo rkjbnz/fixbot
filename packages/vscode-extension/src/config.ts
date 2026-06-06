@@ -83,6 +83,7 @@ function loadFromPath(configPath: string): FixBotConfig {
   return {
     ...DEFAULT_CONFIG,
     ...parsed,
+    connectors: parsed.connectors ?? DEFAULT_CONFIG.connectors ?? [],
     ai: { ...DEFAULT_CONFIG.ai, ...parsed.ai },
     git: { ...DEFAULT_CONFIG.git, ...parsed.git },
     context: {
