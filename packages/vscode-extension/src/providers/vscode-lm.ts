@@ -127,31 +127,74 @@ export class VSCodeLMProvider implements AIProvider {
 
   /**
    * Discover the best available language model.
-   * Prefers Claude models, then falls back to any available model.
+   * Strongly prefers Claude models for structured JSON output reliability.
    */
   private async selectModel(): Promise<vscode.LanguageModelChat> {
-    // Try Claude first (best for code tasks)
-    let models = await vscode.lm.selectChatModels({ family: "claude-sonnet" });
+    const claudeFamilies = [
+      "claude-sonnet",
+      "claude-opus",
+      "claude-haiku",
+    ];
 
-    if (models.length === 0) {
-      // Try any Claude model
-      models = await vscode.lm.selectChatModels({ vendor: "copilot" });
+    // Try each Claude family in preference order
+    for (const family of claudeFamilies) {
+      const models = await vscode.lm.selectChatModels({ family });
+      if (models.length > 0) {
+        return this.pickBest(models);
+      }
     }
 
-    if (models.length === 0) {
-      // Fall back to any available model
-      models = await vscode.lm.selectChatModels();
+    // Try Claude by vendor name (covers extensions that register differently)
+    const byVendor = await vscode.lm.selectChatModels({ vendor: "anthropic" });
+    if (byVendor.length > 0) {
+      return this.pickBest(byVendor);
     }
 
-    if (models.length === 0) {
-      throw new Error(
-        "No language models available in VS Code. " +
-          "Install GitHub Copilot or the Claude extension, " +
-          "or configure a direct API key in .fixbot/config.yml",
+    // Search all models for anything with "claude" in the id/name
+    const allModels = await vscode.lm.selectChatModels();
+    const claudeModels = allModels.filter(
+      (m) =>
+        m.id.toLowerCase().includes("claude") ||
+        (m.name ?? "").toLowerCase().includes("claude"),
+    );
+    if (claudeModels.length > 0) {
+      return this.pickBest(claudeModels);
+    }
+
+    // Fall back to Copilot models (GPT-based, reasonable at structured output)
+    const copilotModels = allModels.filter(
+      (m) =>
+        m.id.toLowerCase().includes("gpt") ||
+        (m.vendor ?? "").toLowerCase() === "copilot",
+    );
+    if (copilotModels.length > 0) {
+      this.logger?.(
+        `[fixbot] No Claude model found — falling back to Copilot. ` +
+          `For best results, install the Claude extension or configure ` +
+          `a direct API key in .fixbot/config.yml`,
       );
+      return this.pickBest(copilotModels);
     }
 
-    // Pick the model with the highest maxInputTokens (best for code context)
+    // Last resort: any model
+    if (allModels.length > 0) {
+      const picked = this.pickBest(allModels);
+      this.logger?.(
+        `[fixbot] Warning: using "${picked.name ?? picked.id}" which may not ` +
+          `produce reliable structured JSON. Consider installing the Claude ` +
+          `extension or configuring a direct API provider in .fixbot/config.yml`,
+      );
+      return picked;
+    }
+
+    throw new Error(
+      "No language models available in VS Code. " +
+        "Install GitHub Copilot or the Claude extension, " +
+        "or configure a direct API key in .fixbot/config.yml",
+    );
+  }
+
+  private pickBest(models: vscode.LanguageModelChat[]): vscode.LanguageModelChat {
     const sorted = [...models].sort(
       (a, b) => (b.maxInputTokens ?? 0) - (a.maxInputTokens ?? 0),
     );
@@ -160,6 +203,8 @@ export class VSCodeLMProvider implements AIProvider {
 
   /**
    * Parse the AI response text into a FixResult.
+   * Handles non-standard response shapes from models that don't follow
+   * the prompt's JSON schema exactly.
    */
   private parseResponse(text: string): FixResult {
     if (!text.trim()) {
@@ -182,18 +227,21 @@ export class VSCodeLMProvider implements AIProvider {
         .replace(/\n?```\s*$/, "")
         .trim();
 
-      const result: FixResult = JSON.parse(cleaned);
+      const raw = JSON.parse(cleaned);
 
-      // Validate the response shape
-      if (
-        typeof result.success !== "boolean" ||
-        !Array.isArray(result.changes)
-      ) {
-        throw new Error("Invalid response shape");
+      return this.normalizeResponse(raw);
+    } catch (parseErr) {
+      // Try to extract JSON from mixed text (some models add preamble)
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        try {
+          const raw = JSON.parse(jsonMatch[0]);
+          return this.normalizeResponse(raw);
+        } catch {
+          // Fall through to error
+        }
       }
 
-      return result;
-    } catch (parseErr) {
       return {
         success: false,
         analysis: `Failed to parse AI response: ${parseErr}. Raw output: ${text.slice(0, 500)}`,
@@ -205,5 +253,58 @@ export class VSCodeLMProvider implements AIProvider {
         ],
       };
     }
+  }
+
+  /**
+   * Normalize a parsed JSON object into a FixResult, handling alternative
+   * field names that different models may use.
+   */
+  private normalizeResponse(raw: any): FixResult {
+    // Already valid shape
+    if (typeof raw.success === "boolean" && Array.isArray(raw.changes)) {
+      return raw as FixResult;
+    }
+
+    // Normalize alternative shapes: some models return
+    // { summary, root_cause, changes, ... } without success/analysis
+    const hasChanges = Array.isArray(raw.changes) && raw.changes.length > 0;
+
+    const analysis =
+      raw.analysis ??
+      ([raw.summary, raw.root_cause].filter(Boolean).join("\n\n") ||
+      "No analysis provided.");
+
+    const confidence =
+      raw.confidence === "high" || raw.confidence === "medium" || raw.confidence === "low"
+        ? raw.confidence
+        : hasChanges ? "medium" : "low";
+
+    const commitMessage =
+      raw.commitMessage ?? raw.commit_message ?? "";
+
+    const warnings: string[] = raw.warnings ?? [];
+    if (typeof raw.success !== "boolean") {
+      warnings.push(
+        "The AI response used a non-standard format and was normalized automatically. Review carefully.",
+      );
+    }
+
+    const changes = hasChanges
+      ? raw.changes.map((c: any) => ({
+          path: c.path ?? c.file ?? "",
+          action: c.action ?? (c.content !== undefined ? "modify" : "delete"),
+          content: c.content,
+          description: c.description ?? c.summary ?? c.reason ?? "",
+        }))
+      : [];
+
+    return {
+      success: typeof raw.success === "boolean" ? raw.success : hasChanges,
+      analysis,
+      changes,
+      confidence,
+      commitMessage,
+      warnings,
+    };
   }
 }

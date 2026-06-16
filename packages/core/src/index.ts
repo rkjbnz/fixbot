@@ -69,3 +69,16 @@ export { buildSystemPrompt, buildUserPrompt } from "./prompts/builder.js";
 
 // Utilities
 export { resolveEnvVar } from "./env.js";
+
+// Config
+export { loadConfig } from "./config.js";
+
+// Connectors (shared runtime)
+export {
+  KNOWN_CONNECTORS,
+  findConnectorByType,
+  findConnectorByPackage,
+} from "./connectors/registry.js";
+export type { ConnectorInfo } from "./connectors/registry.js";
+export { PluginLoader } from "./connectors/plugin-loader.js";
+export { ConnectorManager } from "./connectors/manager.js";

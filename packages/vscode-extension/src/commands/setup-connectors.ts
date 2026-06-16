@@ -1,11 +1,8 @@
 import * as vscode from "vscode";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { PluginLoader } from "../connectors/plugin-loader.js";
-import {
-  KNOWN_CONNECTORS,
-  type ConnectorInfo,
-} from "../connectors/registry.js";
+import { PluginLoader, KNOWN_CONNECTORS } from "@fixbot/core";
+import type { ConnectorInfo } from "@fixbot/core";
 
 interface SetupContext {
   pluginLoader: PluginLoader;

@@ -10,16 +10,15 @@
  */
 
 import * as vscode from "vscode";
-import { join, dirname } from "node:path";
-import { DEFAULT_CONFIG } from "@fixbot/core";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { DEFAULT_CONFIG, ConnectorManager, loadConfig } from "@fixbot/core";
 import type { FixBotConfig } from "@fixbot/core";
 import { IssueTreeProvider } from "./sidebar/issue-tree.js";
 import { registerCommands } from "./commands/index.js";
 import { setupConnectors } from "./commands/setup-connectors.js";
 import { registerChatParticipant } from "./chat/participant.js";
-import { ConnectorManager } from "./connectors/manager.js";
 import { StatusBarManager } from "./views/status-bar.js";
-import { loadConfig } from "./config.js";
 
 let connectorManager: ConnectorManager;
 let statusBar: StatusBarManager;
@@ -55,13 +54,15 @@ export async function activate(context: vscode.ExtensionContext) {
     // ConnectorManager works fine with an empty connector list
     connectorManager = new ConnectorManager(effectiveConfig);
 
-    // In development mode, tell the plugin loader where to find workspace-linked
-    // connector packages so you don't need to npm-install them globally.
-    if (context.extensionMode === vscode.ExtensionMode.Development) {
-      const extensionDir = context.extensionUri.fsPath;
-      const monorepoNodeModules = join(dirname(extensionDir), "..", "node_modules");
-      connectorManager.getPluginLoader().setDevModulePaths([monorepoNodeModules]);
-      output.appendLine(`[fixbot] Dev mode: resolving connectors from ${monorepoNodeModules}`);
+    // Check workspace node_modules for locally-linked connector packages
+    // so they can be resolved without publishing to npm.
+    if (workspacePath) {
+      const wsNodeModules = join(workspacePath, "node_modules");
+      const devPaths = [wsNodeModules];
+      if (existsSync(wsNodeModules)) {
+        connectorManager.getPluginLoader().setDevModulePaths(devPaths);
+        output.appendLine(`[fixbot] Resolving connectors from ${wsNodeModules}`);
+      }
     }
 
     // Sidebar tree view
@@ -113,10 +114,11 @@ export async function activate(context: vscode.ExtensionContext) {
               effectiveConfig = newConfig;
               connectorManager = new ConnectorManager(effectiveConfig);
               connectorManager.setLogger((msg) => output.appendLine(msg));
-              if (context.extensionMode === vscode.ExtensionMode.Development) {
-                const extensionDir = context.extensionUri.fsPath;
-                const monorepoNodeModules = join(dirname(extensionDir), "..", "node_modules");
-                connectorManager.getPluginLoader().setDevModulePaths([monorepoNodeModules]);
+              if (wsPath) {
+                const wsNm = join(wsPath, "node_modules");
+                if (existsSync(wsNm)) {
+                  connectorManager.getPluginLoader().setDevModulePaths([wsNm]);
+                }
               }
               issueProvider.setConnectorManager(connectorManager);
               commandCtx.connectorManager = connectorManager;
@@ -159,10 +161,11 @@ export async function activate(context: vscode.ExtensionContext) {
         connectorManager = new ConnectorManager(effectiveConfig);
         connectorManager.setLogger((msg) => output.appendLine(msg));
 
-        if (context.extensionMode === vscode.ExtensionMode.Development) {
-          const extensionDir = context.extensionUri.fsPath;
-          const monorepoNodeModules = join(dirname(extensionDir), "..", "node_modules");
-          connectorManager.getPluginLoader().setDevModulePaths([monorepoNodeModules]);
+        if (workspacePath) {
+          const wsNm = join(workspacePath, "node_modules");
+          if (existsSync(wsNm)) {
+            connectorManager.getPluginLoader().setDevModulePaths([wsNm]);
+          }
         }
 
         // Update the tree provider's reference to the new manager

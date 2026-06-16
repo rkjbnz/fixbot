@@ -1,9 +1,9 @@
 import type {
   ErrorConnector,
   NormalizedIssue,
-  FixBotConfig,
   IssueSource,
-} from "@fixbot/core";
+} from "../types/index.js";
+import type { FixBotConfig } from "../types/config.js";
 import { PluginLoader } from "./plugin-loader.js";
 
 export class ConnectorManager {

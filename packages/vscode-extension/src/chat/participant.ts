@@ -16,8 +16,7 @@ import type {
   FixBotConfig,
   IssueSeverity,
 } from "@fixbot/core";
-import { FixEngine } from "@fixbot/core";
-import { ConnectorManager } from "../connectors/manager.js";
+import { FixEngine, ConnectorManager } from "@fixbot/core";
 import { VSCodeLMProvider } from "../providers/vscode-lm.js";
 
 const SEVERITY_ICONS: Record<IssueSeverity, string> = {

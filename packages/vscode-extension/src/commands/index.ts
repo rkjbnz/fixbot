@@ -6,8 +6,7 @@
 
 import * as vscode from "vscode";
 import type { NormalizedIssue, FixBotConfig } from "@fixbot/core";
-import { FixEngine } from "@fixbot/core";
-import { ConnectorManager } from "../connectors/manager.js";
+import { FixEngine, ConnectorManager } from "@fixbot/core";
 import { IssueTreeProvider } from "../sidebar/issue-tree.js";
 import { VSCodeLMProvider } from "../providers/vscode-lm.js";
 

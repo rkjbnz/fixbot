@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
-import type { ErrorConnector } from "@fixbot/core";
+import type { ErrorConnector } from "../types/index.js";
 import {
   KNOWN_CONNECTORS,
   findConnectorByType,
@@ -29,11 +29,6 @@ export class PluginLoader {
     this.log = fn;
   }
 
-  /**
-   * Add paths to check before the production ~/.fixbot/connectors/ directory.
-   * In development, pass the monorepo's node_modules path so workspace-linked
-   * connectors are found without needing to npm-install them globally.
-   */
   setDevModulePaths(paths: string[]): void {
     this.devModulePaths = paths;
   }
@@ -70,10 +65,32 @@ export class PluginLoader {
     this.ensureConnectorsDir();
     this.log(`[fixbot] Installing connectors: ${packageNames.join(", ")}`);
 
+    const localPackages: string[] = [];
+    const remotePackages: string[] = [];
+
+    for (const name of packageNames) {
+      if (this.resolveModulePath(name)) {
+        localPackages.push(name);
+      } else {
+        remotePackages.push(name);
+      }
+    }
+
+    if (localPackages.length > 0) {
+      this.log(
+        `[fixbot] Found locally: ${localPackages.join(", ")} — registering without npm`,
+      );
+      this.registerLocalPackages(localPackages);
+    }
+
+    if (remotePackages.length === 0) {
+      return { ok: true };
+    }
+
     try {
       const { stdout, stderr } = await execFileAsync(
         "npm",
-        ["install", "--save", ...packageNames],
+        ["install", "--save", ...remotePackages],
         { cwd: CONNECTORS_DIR, timeout: 120_000 },
       );
       if (stdout) this.log(`[fixbot] npm: ${stdout.trim()}`);
@@ -84,6 +101,16 @@ export class PluginLoader {
       this.log(`[fixbot] Install failed: ${message}`);
       return { ok: false, error: message };
     }
+  }
+
+  private registerLocalPackages(packageNames: string[]): void {
+    const pkg = JSON.parse(readFileSync(PACKAGE_JSON_PATH, "utf-8"));
+    const deps: Record<string, string> = pkg.dependencies ?? {};
+    for (const name of packageNames) {
+      deps[name] = "local";
+    }
+    pkg.dependencies = deps;
+    writeFileSync(PACKAGE_JSON_PATH, JSON.stringify(pkg, null, 2) + "\n");
   }
 
   async uninstall(
@@ -179,21 +206,36 @@ export class PluginLoader {
   }
 
   private resolveModulePath(packageName: string): string | null {
-    // Check dev paths first (monorepo workspace symlinks)
     for (const devPath of this.devModulePaths) {
       const candidate = join(devPath, packageName);
       if (existsSync(candidate)) {
-        return candidate;
+        return this.resolveEntryPoint(candidate);
       }
     }
 
-    // Production: check ~/.fixbot/connectors/node_modules/
     const prodPath = join(CONNECTORS_DIR, "node_modules", packageName);
     if (existsSync(prodPath)) {
-      return prodPath;
+      return this.resolveEntryPoint(prodPath);
     }
 
     return null;
+  }
+
+  private resolveEntryPoint(packageDir: string): string {
+    const pkgJsonPath = join(packageDir, "package.json");
+    if (existsSync(pkgJsonPath)) {
+      try {
+        const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf-8"));
+        const entry = pkg.exports?.["."] ?? pkg.main ?? "dist/index.js";
+        const resolved = typeof entry === "object" ? (entry.import ?? entry.default ?? entry.require) : entry;
+        if (resolved) {
+          return join(packageDir, resolved);
+        }
+      } catch {
+        // fall through to default
+      }
+    }
+    return join(packageDir, "dist", "index.js");
   }
 
   getAvailableConnectors(): ConnectorInfo[] {

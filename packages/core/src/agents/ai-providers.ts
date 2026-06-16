@@ -79,15 +79,20 @@ export class AnthropicProvider implements AIProvider {
         .replace(/\n?```\s*$/, '')
         .trim();
 
-      const result: FixResult = JSON.parse(cleaned);
-
-      // Validate the response shape
-      if (typeof result.success !== 'boolean' || !Array.isArray(result.changes)) {
-        throw new Error('Invalid response shape');
+      const raw = JSON.parse(cleaned);
+      return normalizeFixResponse(raw);
+    } catch (parseErr) {
+      // Try to extract JSON from mixed text
+      const jsonMatch = textContent.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        try {
+          const raw = JSON.parse(jsonMatch[0]);
+          return normalizeFixResponse(raw);
+        } catch {
+          // Fall through
+        }
       }
 
-      return result;
-    } catch (parseErr) {
       return {
         success: false,
         analysis: `Failed to parse AI response: ${parseErr}. Raw output: ${textContent.slice(0, 500)}`,
@@ -161,7 +166,8 @@ export class OpenAICompatibleProvider implements AIProvider {
     }
 
     try {
-      return JSON.parse(textContent);
+      const raw = JSON.parse(textContent);
+      return normalizeFixResponse(raw);
     } catch (parseErr) {
       return {
         success: false,
@@ -173,6 +179,53 @@ export class OpenAICompatibleProvider implements AIProvider {
       };
     }
   }
+}
+
+/**
+ * Normalize a parsed JSON response into a FixResult, handling alternative
+ * field names that different models may produce.
+ */
+function normalizeFixResponse(raw: any): FixResult {
+  if (typeof raw.success === 'boolean' && Array.isArray(raw.changes)) {
+    return raw as FixResult;
+  }
+
+  const hasChanges = Array.isArray(raw.changes) && raw.changes.length > 0;
+
+  const analysis =
+    raw.analysis ??
+    ([raw.summary, raw.root_cause].filter(Boolean).join('\n\n') ||
+    'No analysis provided.');
+
+  const confidence =
+    raw.confidence === 'high' || raw.confidence === 'medium' || raw.confidence === 'low'
+      ? raw.confidence
+      : hasChanges ? 'medium' : 'low';
+
+  const warnings: string[] = raw.warnings ?? [];
+  if (typeof raw.success !== 'boolean') {
+    warnings.push(
+      'The AI response used a non-standard format and was normalized automatically. Review carefully.',
+    );
+  }
+
+  const changes = hasChanges
+    ? raw.changes.map((c: any) => ({
+        path: c.path ?? c.file ?? '',
+        action: c.action ?? (c.content !== undefined ? 'modify' : 'delete'),
+        content: c.content,
+        description: c.description ?? c.summary ?? c.reason ?? '',
+      }))
+    : [];
+
+  return {
+    success: typeof raw.success === 'boolean' ? raw.success : hasChanges,
+    analysis,
+    changes,
+    confidence,
+    commitMessage: raw.commitMessage ?? raw.commit_message ?? '',
+    warnings,
+  };
 }
 
 /**

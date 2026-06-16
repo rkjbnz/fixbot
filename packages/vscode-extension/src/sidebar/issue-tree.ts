@@ -7,7 +7,7 @@
 
 import * as vscode from "vscode";
 import type { NormalizedIssue, IssueSeverity } from "@fixbot/core";
-import { ConnectorManager } from "../connectors/manager.js";
+import { ConnectorManager } from "@fixbot/core";
 
 const SEVERITY_ICONS: Record<IssueSeverity, string> = {
   critical: "🔴",
